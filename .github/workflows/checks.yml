@@ -1,0 +1,72 @@
+name: Checks
+
+# Nothing else checks this repo: it is static files served straight from the
+# tree. Without this workflow a type error or a failing suite ships to the
+# published pages with no warning.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+  pull_request:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    # Pinned, not ubuntu-latest: `latest` moved to 26.04, which Playwright does
+    # not support yet, so the browser job broke on a runner image change with no
+    # commit involved. Keep both jobs on an image we have tested.
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck, lint, format and unit tests
+        run: npm run check
+
+  browser-specs:
+    # The browser spec, bounded, its own job: a flake here must not mask whether
+    # the typecheck and unit tests passed. --workers=1 because the spec
+    # configures itself serial and was measured failing with parallel workers.
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: The tileworks game
+        run: npx playwright test e2e/tileworks.spec.ts --project=chromium --workers=1
+
+      - name: Upload the report when it fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-specs-report
+          path: playwright-report/
+          retention-days: 7
