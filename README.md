@@ -5,9 +5,10 @@ A collection of small browser games.
 Each game is self-contained and runs in the browser. The hub page lists the
 games and links to each one.
 
-## Status
+## Games
 
-Empty. Games arrive later.
+- [tileworks](tileworks/) - a two-player tile-drafting game against a greedy AI,
+  based on the tile-drafting game Azul (2017)
 
 ## Layout (planned)
 
