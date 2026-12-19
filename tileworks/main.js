@@ -1,10 +1,16 @@
-import { applyMove, createGame, scoreRound, sources as listSources } from './rules.js';
+import {
+  applyMove,
+  createGame,
+  scoreRound,
+  sources as listSources,
+} from './rules.js';
 import { makeRng } from './rng.js';
 import { aiTurn } from './ai.js';
 import { render, viewModel } from './ui.js';
 
 const HUMAN = 0;
 
+/** @returns {number} */
 function readSeed() {
   const params = new URLSearchParams(window.location.search);
   const raw = params.get('seed');
@@ -17,18 +23,23 @@ function readSeed() {
 const root = document.getElementById('app');
 
 if (root) {
+  /** @type {number} */
   let seed = readSeed();
+  /** @type {() => number} */
   let rng = makeRng(seed);
+  /** @type {import('./rules.js').State} */
   let state = createGame(seed);
+  /** @type {import('./ui.js').Selection | null} */
   let selection = null;
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let aiTimer = null;
 
+  /** @returns {boolean} */
   function humanTurn() {
-    return (
-      !state.gameOver && state.phase === 'draft' && state.active === HUMAN
-    );
+    return !state.gameOver && state.phase === 'draft' && state.active === HUMAN;
   }
 
+  /** @returns {void} */
   function paint() {
     render(root, viewModel(state, selection), {
       onSource(source) {
@@ -39,8 +50,7 @@ if (root) {
           selection &&
           selection.colour === source.colour &&
           selection.source.kind === source.kind &&
-          (source.kind === 'centre' ||
-            selection.source.index === source.index);
+          (source.kind === 'centre' || selection.source.index === source.index);
         if (same) {
           selection = null;
         } else {
@@ -58,6 +68,7 @@ if (root) {
         if (!humanTurn() || target.disabled || !selection) {
           return;
         }
+        /** @type {import('./rules.js').Move} */
         const move = {
           source: selection.source,
           colour: selection.colour,
@@ -73,6 +84,7 @@ if (root) {
     });
   }
 
+  /** @returns {void} */
   function settle() {
     if (state.phase === 'roundEnd') {
       state = scoreRound(state);
@@ -83,6 +95,7 @@ if (root) {
     }
   }
 
+  /** @returns {void} */
   function scheduleAi() {
     if (aiTimer !== null) {
       return;
@@ -104,6 +117,7 @@ if (root) {
     }, 400);
   }
 
+  /** @returns {void} */
   function startNewGame() {
     if (aiTimer !== null) {
       clearTimeout(aiTimer);

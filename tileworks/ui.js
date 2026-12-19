@@ -1,8 +1,66 @@
 import { GLYPHS } from './tiles.js';
 import { legalTargets, sources as listSources } from './rules.js';
 
+/** @typedef {import('./rules.js').Colour} Colour */
+/** @typedef {import('./rules.js').Player} Player */
+/** @typedef {import('./rules.js').Source} Source */
+/** @typedef {import('./rules.js').State} State */
+
+/**
+ * @typedef {object} Selection
+ * @property {Source} source
+ * @property {Colour} colour
+ */
+
+/**
+ * @typedef {object} SourceView
+ * @property {'factory' | 'centre'} kind
+ * @property {number | undefined} index
+ * @property {Colour} colour
+ * @property {number} count
+ * @property {string} position
+ * @property {string} key
+ * @property {string} ariaLabel
+ * @property {boolean} selected
+ * @property {boolean} disabled
+ */
+
+/**
+ * @typedef {object} TargetView
+ * @property {'pattern' | 'floor'} kind
+ * @property {number} [line]
+ * @property {number} [size]
+ * @property {string} position
+ * @property {string} key
+ * @property {string} ariaLabel
+ * @property {boolean} disabled
+ */
+
+/**
+ * @typedef {object} ViewModel
+ * @property {SourceView[]} sources
+ * @property {TargetView[]} targets
+ * @property {string} status
+ * @property {State} state
+ * @property {Selection | null} selection
+ * @property {boolean} humanTurn
+ * @property {boolean} gameOver
+ */
+
+/** @typedef {{ targets: any[] }} RowViewModel */
+
+/**
+ * @typedef {object} Handlers
+ * @property {(source: any) => void} [onSource]
+ * @property {(target: any) => void} [onTarget]
+ */
+
 const HUMAN = 0;
 
+/**
+ * @param {{ kind: 'factory', index: number } | { kind: 'centre' } | { kind: 'pattern', line: number } | { kind: 'floor' }} entry
+ * @returns {string}
+ */
 function positionOf(entry) {
   if (entry.kind === 'factory') {
     return `factory ${entry.index + 1}`;
@@ -16,14 +74,29 @@ function positionOf(entry) {
   return 'floor';
 }
 
+/**
+ * @param {Colour} colour
+ * @param {string} position
+ * @returns {string}
+ */
 function tileLabel(colour, position) {
   return `${colour} ${GLYPHS[colour]} at ${position}`;
 }
 
+/**
+ * @param {Colour} colour
+ * @param {string} position
+ * @param {number} count
+ * @returns {string}
+ */
 function sourceLabel(colour, position, count) {
   return `${tileLabel(colour, position)}, ${count} ${count === 1 ? 'tile' : 'tiles'}`;
 }
 
+/**
+ * @param {any} element
+ * @returns {string | null}
+ */
 function controlKey(element) {
   if (!element || !element.dataset) {
     return null;
@@ -37,6 +110,11 @@ function controlKey(element) {
   return null;
 }
 
+/**
+ * @param {any} node
+ * @param {any[]} [out]
+ * @returns {any[]}
+ */
 function collectControls(node, out = []) {
   if (!node) {
     return out;
@@ -51,6 +129,11 @@ function collectControls(node, out = []) {
   return out;
 }
 
+/**
+ * @param {any} root
+ * @param {string} preferredKey
+ * @param {string[]} oldOrder
+ */
 function focusEquivalent(root, preferredKey, oldOrder) {
   const controls = collectControls(root);
   const byKey = new Map(controls.map((entry) => [entry.key, entry.element]));
@@ -78,6 +161,11 @@ function focusEquivalent(root, preferredKey, oldOrder) {
 
 const lastFocusKey = new WeakMap();
 
+/**
+ * @param {{ kind: string, index?: number } | null} a
+ * @param {{ kind: string, index?: number } | null} b
+ * @returns {boolean}
+ */
 function sameSource(a, b) {
   if (!a || !b) {
     return false;
@@ -91,6 +179,10 @@ function sameSource(a, b) {
   return true;
 }
 
+/**
+ * @param {State} state
+ * @returns {string}
+ */
 function lastRoundText(state) {
   if (!state.lastRound) {
     return 'No completed lines yet.';
@@ -102,6 +194,10 @@ function lastRoundText(state) {
   ].join(' ');
 }
 
+/**
+ * @param {State} state
+ * @returns {string}
+ */
 export function statusText(state) {
   if (state.gameOver) {
     let outcome = '';
@@ -113,11 +209,17 @@ export function statusText(state) {
     const scores = `Player 1 score ${state.players[0].score}, player 2 score ${state.players[1].score}.`;
     return `Game over. ${scores}${outcome} ${lastRoundText(state)}`;
   }
-  const turn = state.active === HUMAN ? 'Player 1 turn.' : 'Player 2 (AI) turn.';
+  const turn =
+    state.active === HUMAN ? 'Player 1 turn.' : 'Player 2 (AI) turn.';
   const scores = `Scores: player 1 ${state.players[0].score}, player 2 ${state.players[1].score}.`;
   return `Round ${state.round}. ${turn} ${scores} ${lastRoundText(state)}`;
 }
 
+/**
+ * @param {State} state
+ * @param {Selection | null} selection
+ * @returns {ViewModel}
+ */
 export function viewModel(state, selection) {
   const humanTurn =
     !state.gameOver && state.phase === 'draft' && state.active === HUMAN;
@@ -141,8 +243,8 @@ export function viewModel(state, selection) {
       ariaLabel: sourceLabel(source.colour, position, source.count),
       selected: Boolean(
         resolved &&
-          resolved.colour === source.colour &&
-          sameSource(resolved.source, source),
+        resolved.colour === source.colour &&
+        sameSource(resolved.source, source),
       ),
       disabled: !humanTurn,
     };
@@ -153,6 +255,7 @@ export function viewModel(state, selection) {
       ? legalTargets(state, resolved.source, resolved.colour)
       : [];
   const player = state.players[HUMAN];
+  /** @type {TargetView[]} */
   const targets = [];
   for (let line = 0; line < player.patternLines.length; line += 1) {
     const position = `line ${line + 1}`;
@@ -187,6 +290,12 @@ export function viewModel(state, selection) {
   };
 }
 
+/**
+ * @param {any} doc
+ * @param {Colour} colour
+ * @param {string} [label]
+ * @returns {any}
+ */
 function makeTile(doc, colour, label) {
   const tile = doc.createElement('span');
   tile.className = `tile tile-${colour}`;
@@ -202,6 +311,12 @@ function makeTile(doc, colour, label) {
   return tile;
 }
 
+/**
+ * @param {any} doc
+ * @param {SourceView} source
+ * @param {Handlers} [handlers]
+ * @returns {any}
+ */
 function sourceButton(doc, source, handlers) {
   const button = doc.createElement('button');
   button.type = 'button';
@@ -228,6 +343,11 @@ function sourceButton(doc, source, handlers) {
   return button;
 }
 
+/**
+ * @param {any} doc
+ * @param {Player} player
+ * @returns {any}
+ */
 function wallElement(doc, player) {
   const wall = doc.createElement('div');
   wall.className = 'wall';
@@ -252,6 +372,15 @@ function wallElement(doc, player) {
   return wall;
 }
 
+/**
+ * @param {any} doc
+ * @param {RowViewModel} vm
+ * @param {Player} player
+ * @param {number} line
+ * @param {boolean} isHuman
+ * @param {Handlers} [handlers]
+ * @returns {any}
+ */
 function patternRow(doc, vm, player, line, isHuman, handlers) {
   const pattern = player.patternLines[line];
   const row = doc.createElement('div');
@@ -279,11 +408,7 @@ function patternRow(doc, vm, player, line, isHuman, handlers) {
   }
   for (const colour of pattern.tiles) {
     control.appendChild(
-      makeTile(
-        doc,
-        colour,
-        `${colour} ${GLYPHS[colour]} at line ${line + 1}`,
-      ),
+      makeTile(doc, colour, `${colour} ${GLYPHS[colour]} at line ${line + 1}`),
     );
   }
   for (let i = pattern.tiles.length; i < pattern.size; i += 1) {
@@ -295,6 +420,14 @@ function patternRow(doc, vm, player, line, isHuman, handlers) {
   return row;
 }
 
+/**
+ * @param {any} doc
+ * @param {RowViewModel} vm
+ * @param {Player} player
+ * @param {boolean} isHuman
+ * @param {Handlers} [handlers]
+ * @returns {any}
+ */
 function floorRow(doc, vm, player, isHuman, handlers) {
   const row = doc.createElement('div');
   row.className = 'board-row';
@@ -344,6 +477,14 @@ function floorRow(doc, vm, player, isHuman, handlers) {
   return row;
 }
 
+/**
+ * @param {any} doc
+ * @param {RowViewModel} vm
+ * @param {Player} player
+ * @param {number} index
+ * @param {Handlers} [handlers]
+ * @returns {any}
+ */
 function boardElement(doc, vm, player, index, handlers) {
   const isHuman = index === HUMAN;
   const board = doc.createElement('div');
@@ -360,6 +501,11 @@ function boardElement(doc, vm, player, index, handlers) {
   return board;
 }
 
+/**
+ * @param {any} root
+ * @param {ViewModel} vm
+ * @param {Handlers} [handlers]
+ */
 export function render(root, vm, handlers) {
   const doc = root.ownerDocument;
   const active = doc.activeElement;
