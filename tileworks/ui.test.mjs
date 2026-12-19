@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createGame } from './rules.js';
 import { COLOURS, GLYPHS } from './tiles.js';
-import { statusText, viewModel } from './ui.js';
+import { render, statusText, viewModel } from './ui.js';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const WORD = ['A', 'z', 'u', 'l'].join('');
@@ -102,7 +102,7 @@ test('five colours have five distinct glyphs and aria labels name colour and pos
       source.kind === 'factory' ? `factory ${source.index + 1}` : 'centre';
     assert.equal(
       source.ariaLabel,
-      `${source.colour} ${GLYPHS[source.colour]} at ${position}`,
+      `${source.colour} ${GLYPHS[source.colour]} at ${position}, ${source.count} ${source.count === 1 ? 'tile' : 'tiles'}`,
     );
     seen.add(source.colour);
   }
@@ -125,6 +125,197 @@ test('five colours have five distinct glyphs and aria labels name colour and pos
     'line 5',
     'floor',
   ]);
+});
+
+function makeFakeDocument() {
+  const doc = {};
+  function makeElement(tag) {
+    const el = {
+      tagName: tag.toUpperCase(),
+      ownerDocument: doc,
+      children: [],
+      dataset: {},
+      attributes: new Map(),
+      listeners: new Map(),
+      className: '',
+      type: '',
+      disabled: false,
+      parentNode: null,
+      _text: '',
+      setAttribute(name, value) {
+        this.attributes.set(name, String(value));
+        if (name.startsWith('data-')) {
+          const prop = name
+            .slice(5)
+            .replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+          this.dataset[prop] = String(value);
+        }
+      },
+      getAttribute(name) {
+        return this.attributes.has(name) ? this.attributes.get(name) : null;
+      },
+      appendChild(child) {
+        child.parentNode = this;
+        this.children.push(child);
+        return child;
+      },
+      addEventListener(type, fn) {
+        if (!this.listeners.has(type)) {
+          this.listeners.set(type, []);
+        }
+        this.listeners.get(type).push(fn);
+      },
+      focus() {
+        doc.activeElement = this;
+      },
+      contains(node) {
+        let current = node;
+        while (current) {
+          if (current === this) {
+            return true;
+          }
+          current = current.parentNode;
+        }
+        return false;
+      },
+      querySelector(selector) {
+        if (!selector.startsWith('#')) {
+          return null;
+        }
+        const id = selector.slice(1);
+        const walk = (node) => {
+          for (const child of node.children) {
+            if (child.attributes.get('id') === id) {
+              return child;
+            }
+            const found = walk(child);
+            if (found) {
+              return found;
+            }
+          }
+          return null;
+        };
+        return walk(this);
+      },
+    };
+    Object.defineProperty(el, 'textContent', {
+      get() {
+        return el._text;
+      },
+      set(value) {
+        el._text = String(value);
+        if (value === '') {
+          el.children = [];
+        }
+      },
+    });
+    return el;
+  }
+  doc.createElement = makeElement;
+  doc.body = makeElement('body');
+  doc.documentElement = makeElement('html');
+  doc.activeElement = doc.body;
+  const root = makeElement('main');
+  for (const id of ['status', 'factories', 'centre', 'boards']) {
+    const section = makeElement('section');
+    section.setAttribute('id', id);
+    root.appendChild(section);
+  }
+  doc.body.appendChild(root);
+  return { doc, root };
+}
+
+function findControl(root, attribute) {
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.shift();
+    if (node.dataset && node.dataset[attribute]) {
+      return node;
+    }
+    stack.push(...(node.children || []));
+  }
+  return null;
+}
+
+function sourceSelection(key) {
+  const parts = key.split(':');
+  if (parts[0] === 'centre') {
+    return { source: { kind: 'centre' }, colour: parts[1] };
+  }
+  return {
+    source: { kind: 'factory', index: Number(parts[1]) },
+    colour: parts[2],
+  };
+}
+
+test('render keeps keyboard focus on the equivalent control across a repaint', () => {
+  const { doc, root } = makeFakeDocument();
+  const state = createGame(1);
+  const idle = viewModel(state, null);
+  render(root, idle, {});
+  const firstSource = findControl(root, 'source');
+  assert.notEqual(firstSource, null);
+  assert.equal(firstSource.disabled, false);
+
+  doc.activeElement = firstSource;
+  const selected = viewModel(state, sourceSelection(firstSource.dataset.source));
+  render(root, selected, {});
+  assert.notEqual(doc.activeElement, doc.body);
+  assert.equal(doc.activeElement.dataset.source, firstSource.dataset.source);
+  assert.equal(doc.activeElement.getAttribute('aria-pressed'), 'true');
+
+  const targetButton = findControl(root, 'target');
+  assert.notEqual(targetButton, null);
+  assert.equal(targetButton.disabled, false);
+  doc.activeElement = targetButton;
+  render(root, idle, {});
+  assert.notEqual(doc.activeElement, doc.body);
+  assert.equal(doc.activeElement.disabled, false);
+  assert.equal(
+    doc.activeElement.dataset.source,
+    findControl(root, 'source').dataset.source,
+  );
+});
+
+test('labelled tile spans carry a role and source buttons name their count', () => {
+  const { doc, root } = makeFakeDocument();
+  const state = createGame(1);
+  state.players[0].wall[0][2] = 'white';
+  state.players[0].floor.push({ kind: 'token' });
+  const vm = viewModel(state, null);
+  render(root, vm, {});
+
+  const labelled = [];
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.shift();
+    if (
+      node.tagName === 'SPAN' &&
+      node.getAttribute('aria-label') !== null
+    ) {
+      labelled.push(node);
+    }
+    stack.push(...(node.children || []));
+  }
+  assert.equal(labelled.length > 0, true);
+  for (const span of labelled) {
+    assert.equal(span.getAttribute('role'), 'img');
+  }
+  const wallTile = labelled.find((span) => span.parentNode.className === 'wall');
+  assert.notEqual(wallTile, undefined);
+  assert.equal(
+    wallTile.getAttribute('aria-label'),
+    `white ${GLYPHS.white} at wall row 1 column 3`,
+  );
+  const token = labelled.find((span) => span.textContent === '\u2605');
+  assert.notEqual(token, undefined);
+  assert.equal(token.getAttribute('aria-label'), 'start token');
+
+  const button = findControl(root, 'source');
+  const source = vm.sources.find((s) => s.key === button.dataset.source);
+  assert.notEqual(source, undefined);
+  assert.equal(button.getAttribute('aria-label'), source.ariaLabel);
+  assert.equal(source.ariaLabel.includes(`${source.count} `), true);
 });
 
 test('white and black tiles have distinct glyphs and distinct hex fills in style.css', () => {

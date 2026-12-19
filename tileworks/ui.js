@@ -20,6 +20,64 @@ function tileLabel(colour, position) {
   return `${colour} ${GLYPHS[colour]} at ${position}`;
 }
 
+function sourceLabel(colour, position, count) {
+  return `${tileLabel(colour, position)}, ${count} ${count === 1 ? 'tile' : 'tiles'}`;
+}
+
+function controlKey(element) {
+  if (!element || !element.dataset) {
+    return null;
+  }
+  if (element.dataset.source) {
+    return `source:${element.dataset.source}`;
+  }
+  if (element.dataset.target) {
+    return `target:${element.dataset.target}`;
+  }
+  return null;
+}
+
+function collectControls(node, out = []) {
+  if (!node) {
+    return out;
+  }
+  if (controlKey(node)) {
+    out.push({ key: controlKey(node), element: node });
+  }
+  const children = node.children || [];
+  for (const child of children) {
+    collectControls(child, out);
+  }
+  return out;
+}
+
+function focusEquivalent(root, preferredKey, oldOrder) {
+  const controls = collectControls(root);
+  const byKey = new Map(controls.map((entry) => [entry.key, entry.element]));
+  const preferred = byKey.get(preferredKey);
+  if (preferred && !preferred.disabled) {
+    preferred.focus();
+    return;
+  }
+  const start = oldOrder.indexOf(preferredKey);
+  for (let step = 1; step <= oldOrder.length; step += 1) {
+    const key = oldOrder[(start + step + oldOrder.length) % oldOrder.length];
+    const candidate = byKey.get(key);
+    if (candidate && !candidate.disabled) {
+      candidate.focus();
+      return;
+    }
+  }
+  for (const entry of controls) {
+    if (!entry.element.disabled) {
+      entry.element.focus();
+      return;
+    }
+  }
+}
+
+const lastFocusKey = new WeakMap();
+
 function sameSource(a, b) {
   if (!a || !b) {
     return false;
@@ -80,7 +138,7 @@ export function viewModel(state, selection) {
         source.kind === 'centre'
           ? `centre:${source.colour}`
           : `factory:${source.index}:${source.colour}`,
-      ariaLabel: tileLabel(source.colour, position),
+      ariaLabel: sourceLabel(source.colour, position, source.count),
       selected: Boolean(
         resolved &&
           resolved.colour === source.colour &&
@@ -133,6 +191,7 @@ function makeTile(doc, colour, label) {
   const tile = doc.createElement('span');
   tile.className = `tile tile-${colour}`;
   if (label) {
+    tile.setAttribute('role', 'img');
     tile.setAttribute('aria-label', label);
   }
   const glyph = doc.createElement('span');
@@ -268,6 +327,7 @@ function floorRow(doc, vm, player, isHuman, handlers) {
       const token = doc.createElement('span');
       token.className = 'token';
       token.textContent = '★';
+      token.setAttribute('role', 'img');
       token.setAttribute('aria-label', 'start token');
       control.appendChild(token);
     } else {
@@ -302,6 +362,24 @@ function boardElement(doc, vm, player, index, handlers) {
 
 export function render(root, vm, handlers) {
   const doc = root.ownerDocument;
+  const active = doc.activeElement;
+  const activeKey = controlKey(active);
+  let focusKey = activeKey;
+  if (activeKey) {
+    lastFocusKey.set(root, activeKey);
+  } else if (
+    active &&
+    active !== doc.body &&
+    active !== doc.documentElement &&
+    root.contains(active)
+  ) {
+    lastFocusKey.delete(root);
+  } else {
+    focusKey = lastFocusKey.get(root) || null;
+  }
+  const oldOrder = focusKey
+    ? collectControls(root).map((entry) => entry.key)
+    : [];
   root.dataset.over = vm.gameOver ? 'true' : 'false';
 
   const statusEl = root.querySelector('#status');
@@ -372,5 +450,9 @@ export function render(root, vm, handlers) {
     vm.state.players.forEach((player, index) => {
       boardsEl.appendChild(boardElement(doc, vm, player, index, handlers));
     });
+  }
+
+  if (focusKey) {
+    focusEquivalent(root, focusKey, oldOrder);
   }
 }
