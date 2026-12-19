@@ -12,12 +12,20 @@ import {
 import { makeRng } from './rng.js';
 import { chooseMove, aiTurn } from './ai.js';
 
+/**
+ * @param {import('./rules.js').Player} player
+ * @param {any[]} cells
+ */
 function setWall(player, cells) {
   for (const [row, col, colour] of cells) {
     player.wall[row][col] = colour;
   }
 }
 
+/**
+ * @param {any} [overrides]
+ * @returns {import('./rules.js').State}
+ */
 function makeState(overrides = {}) {
   const state = createGame(1);
   if (overrides.factories) {
@@ -54,6 +62,11 @@ function makeState(overrides = {}) {
   return state;
 }
 
+/**
+ * @param {any[]} list
+ * @param {import('./rules.js').Move} move
+ * @returns {any}
+ */
 function findSource(list, move) {
   return list.find(
     (source) =>
@@ -113,11 +126,13 @@ test('avoids floor penalty even when another move scores more wall points', () =
       },
     },
   });
+  /** @type {import('./rules.js').Move} */
   const greedyWall = {
     source: { kind: 'factory', index: 0 },
     colour: 'blue',
     target: { kind: 'pattern', line: 0 },
   };
+  /** @type {import('./rules.js').Move} */
   const avoiding = {
     source: { kind: 'factory', index: 0 },
     colour: 'yellow',
@@ -143,15 +158,25 @@ test('prefers the move with fewer wasted tiles when wall points and penalty tie'
     centre: [],
     players: {
       0: {
-        floor: [occupied, occupied, occupied, occupied, occupied, occupied, occupied],
+        floor: [
+          occupied,
+          occupied,
+          occupied,
+          occupied,
+          occupied,
+          occupied,
+          occupied,
+        ],
       },
     },
   });
+  /** @type {import('./rules.js').Move} */
   const wasteful = {
     source: { kind: 'factory', index: 0 },
     colour: 'blue',
     target: { kind: 'pattern', line: 1 },
   };
+  /** @type {import('./rules.js').Move} */
   const tidy = {
     source: { kind: 'factory', index: 0 },
     colour: 'blue',
@@ -175,11 +200,13 @@ test('equal-scoring moves break deterministically from the seeded rng', () => {
     factories: [['blue', 'yellow'], [], [], [], []],
     centre: [],
   });
+  /** @type {import('./rules.js').Move} */
   const blue = {
     source: { kind: 'factory', index: 0 },
     colour: 'blue',
     target: { kind: 'pattern', line: 0 },
   };
+  /** @type {import('./rules.js').Move} */
   const yellow = {
     source: { kind: 'factory', index: 0 },
     colour: 'yellow',

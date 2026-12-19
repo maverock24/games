@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 
 import { createGame, applyMove } from './rules.js';
 
+/**
+ * @param {any} [overrides]
+ * @returns {import('./rules.js').State}
+ */
 function makeState(overrides = {}) {
   const state = createGame(1);
   if (overrides.factories) {
@@ -34,6 +38,11 @@ function makeState(overrides = {}) {
   return state;
 }
 
+/**
+ * @param {import('./tiles.js').Colour} colour
+ * @param {number} line
+ * @returns {number}
+ */
 function WALL_INDEX(colour, line) {
   const rows = [
     ['blue', 'yellow', 'red', 'black', 'white'],
@@ -60,7 +69,15 @@ test('factory pick removes that colour and moves leftovers to the centre', () =>
   assert.deepEqual(next.centre, ['red', 'yellow']);
   assert.deepEqual(next.players[0].patternLines[1].tiles, ['blue', 'blue']);
   assert.equal(next.tokenInCentre, true);
-  assert.deepEqual(next.players[0].floor, [null, null, null, null, null, null, null]);
+  assert.deepEqual(next.players[0].floor, [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+  ]);
   assert.deepEqual(state, before);
 });
 
@@ -163,13 +180,10 @@ test('choosing the floor target sends every picked tile to the floor', () => {
     null,
     null,
   ]);
-  assert.deepEqual(next.players[0].patternLines.map((line) => line.tiles), [
-    [],
-    [],
-    [],
-    [],
-    [],
-  ]);
+  assert.deepEqual(
+    next.players[0].patternLines.map((line) => line.tiles),
+    [[], [], [], [], []],
+  );
   assert.deepEqual(next.lid, []);
 });
 
@@ -245,11 +259,14 @@ test('applyMove rejects an illegal target', () => {
   );
   assert.throws(
     () =>
-      applyMove(state, {
-        source: { kind: 'factory', index: 0 },
-        colour: 'green',
-        target: { kind: 'floor' },
-      }),
+      applyMove(
+        state,
+        /** @type {any} */ ({
+          source: { kind: 'factory', index: 0 },
+          colour: 'green',
+          target: { kind: 'floor' },
+        }),
+      ),
     Error,
   );
   const fullLine = makeState({

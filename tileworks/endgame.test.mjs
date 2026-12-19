@@ -11,6 +11,7 @@ import {
 
 const TILE = { kind: 'tile', colour: 'red' };
 
+/** @type {import('./tiles.js').Colour[][]} */
 const FULL_ROWS = [
   ['blue', 'yellow', 'red', 'black', 'white'],
   ['white', 'blue', 'yellow', 'red', 'black'],
@@ -19,18 +20,30 @@ const FULL_ROWS = [
   ['yellow', 'red', 'black', 'white', 'blue'],
 ];
 
+/**
+ * @param {import('./rules.js').Player} player
+ * @param {any[]} cells
+ */
 function setWall(player, cells) {
   for (const [row, col, colour] of cells) {
     player.wall[row][col] = colour;
   }
 }
 
+/**
+ * @param {import('./rules.js').Player} player
+ * @param {any[]} rows
+ */
 function setFullRows(player, rows) {
   for (const row of rows) {
     player.wall[row] = FULL_ROWS[row].slice();
   }
 }
 
+/**
+ * @param {any} [overrides]
+ * @returns {import('./rules.js').State}
+ */
 function makeState(overrides = {}) {
   const state = createGame(1);
   if (overrides.factories) {
@@ -150,6 +163,7 @@ test('completed horizontal row of 5 ends the game after wall tiling and skips re
       },
     },
   });
+  /** @type {any} */
   const next = scoreRound(state);
   assert.equal(next.players[0].wall[0][4], 'white');
   assert.equal(next.players[0].score, 16);
@@ -166,13 +180,7 @@ test('completed horizontal row of 5 ends the game after wall tiling and skips re
     null,
     null,
   ]);
-  assert.deepEqual(next.factories, [
-    ['red'],
-    ['blue', 'blue'],
-    [],
-    [],
-    [],
-  ]);
+  assert.deepEqual(next.factories, [['red'], ['blue', 'blue'], [], [], []]);
   assert.deepEqual(next.centre, ['yellow']);
   assert.deepEqual(next.bag, []);
   assert.deepEqual(next.lid, ['black', 'blue', 'yellow', 'red', 'blue', 'red']);
@@ -184,7 +192,13 @@ test('completed horizontal row of 5 ends the game after wall tiling and skips re
 
 test('mid-draft state never sets gameOver before wall tiling', () => {
   const state = makeState({
-    factories: [['red', 'red'], ['yellow', 'yellow', 'yellow', 'yellow'], [], [], []],
+    factories: [
+      ['red', 'red'],
+      ['yellow', 'yellow', 'yellow', 'yellow'],
+      [],
+      [],
+      [],
+    ],
     centre: [],
     active: 0,
     tokenInCentre: true,

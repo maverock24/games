@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 
 import { createGame, sources, legalTargets } from './rules.js';
 
+/**
+ * @param {any} [overrides]
+ * @returns {import('./rules.js').State}
+ */
 function stateWith(overrides = {}) {
   const state = createGame(1);
   if (overrides.factories) {
@@ -29,6 +33,11 @@ function stateWith(overrides = {}) {
   return state;
 }
 
+/**
+ * @param {import('./tiles.js').Colour} colour
+ * @param {number} line
+ * @returns {number}
+ */
 function WALL_INDEX(colour, line) {
   const rows = [
     ['blue', 'yellow', 'red', 'black', 'white'],
@@ -40,11 +49,19 @@ function WALL_INDEX(colour, line) {
   return rows[line].indexOf(colour);
 }
 
+/**
+ * @param {any[]} targets
+ * @param {string} kind
+ * @param {number} [line]
+ * @returns {boolean}
+ */
 function hasTarget(targets, kind, line) {
   if (kind === 'floor') {
     return targets.some((target) => target.kind === 'floor');
   }
-  return targets.some((target) => target.kind === 'pattern' && target.line === line);
+  return targets.some(
+    (target) => target.kind === 'pattern' && target.line === line,
+  );
 }
 
 test('factory sources are one per distinct colour with the full count', () => {
@@ -79,7 +96,11 @@ test('pattern target rejected when line holds another colour', () => {
     factories: [['blue', 'blue', 'red', 'yellow']],
     patternLines: { 1: ['red'] },
   });
-  const blueTargets = legalTargets(state, { kind: 'factory', index: 0 }, 'blue');
+  const blueTargets = legalTargets(
+    state,
+    { kind: 'factory', index: 0 },
+    'blue',
+  );
   assert.equal(hasTarget(blueTargets, 'pattern', 1), false);
   assert.equal(hasTarget(blueTargets, 'pattern', 0), true);
   assert.equal(hasTarget(blueTargets, 'pattern', 2), true);
@@ -98,7 +119,11 @@ test('pattern target rejected when the matching wall row already holds that colo
     factories: [['blue', 'blue', 'red', 'yellow']],
     wall: { 0: 'blue' },
   });
-  const blueTargets = legalTargets(state, { kind: 'factory', index: 0 }, 'blue');
+  const blueTargets = legalTargets(
+    state,
+    { kind: 'factory', index: 0 },
+    'blue',
+  );
   assert.equal(hasTarget(blueTargets, 'pattern', 0), false);
   assert.equal(hasTarget(blueTargets, 'pattern', 1), true);
   assert.equal(hasTarget(blueTargets, 'floor'), true);
@@ -131,7 +156,9 @@ test('floor target always legal; centre with one tile still yields a legal move 
   });
   const list = sources(state);
   const centreSources = list.filter((source) => source.kind === 'centre');
-  assert.deepEqual(centreSources, [{ kind: 'centre', colour: 'red', count: 1 }]);
+  assert.deepEqual(centreSources, [
+    { kind: 'centre', colour: 'red', count: 1 },
+  ]);
 
   const targets = legalTargets(state, centreSources[0], 'red');
   assert.equal(hasTarget(targets, 'floor'), true);
@@ -171,5 +198,8 @@ test('empty factory yields no source and no pass when tiles remain', () => {
     { kind: 'factory', index: 1, colour: 'yellow', count: 2 },
   ]);
   assert.equal(mixedSources.length, 1);
-  assert.equal(mixedSources.some((source) => source.index === 0), false);
+  assert.equal(
+    mixedSources.some((source) => source.index === 0),
+    false,
+  );
 });
