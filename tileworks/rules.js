@@ -75,6 +75,102 @@ export function legalTargets(state, source, colour) {
   return out;
 }
 
+function cloneState(state) {
+  return JSON.parse(JSON.stringify(state));
+}
+
+function placeInFloor(next, active, tiles) {
+  const player = next.players[active];
+  for (const colour of tiles) {
+    const slot = player.floor.indexOf(null);
+    if (slot === -1) {
+      next.lid.push(colour);
+    } else {
+      player.floor[slot] = { kind: 'tile', colour };
+    }
+  }
+}
+
+function takeToken(next, active) {
+  if (!next.tokenInCentre) {
+    return;
+  }
+  const player = next.players[active];
+  const slot = player.floor.indexOf(null);
+  if (slot !== -1) {
+    player.floor[slot] = { kind: 'token' };
+  }
+  next.tokenHolder = active;
+  next.tokenInCentre = false;
+}
+
+export function applyMove(state, move) {
+  const source = move && move.source;
+  const colour = move && move.colour;
+  const target = move && move.target;
+  if (!source || !colour || !target) {
+    throw new Error('invalid move');
+  }
+  let picked;
+  if (source.kind === 'factory') {
+    const factory = state.factories[source.index];
+    if (!Array.isArray(factory)) {
+      throw new Error('no such factory');
+    }
+    picked = factory.filter((tile) => tile === colour).length;
+  } else if (source.kind === 'centre') {
+    picked = state.centre.filter((tile) => tile === colour).length;
+  } else {
+    throw new Error('unknown source kind');
+  }
+  if (picked === 0) {
+    throw new Error('colour not in source');
+  }
+  const legal = legalTargets(state, source, colour).some((option) => {
+    if (option.kind !== target.kind) {
+      return false;
+    }
+    return target.kind === 'floor' || option.line === target.line;
+  });
+  if (!legal) {
+    throw new Error('illegal target');
+  }
+
+  const next = cloneState(state);
+  const active = next.active;
+  if (source.kind === 'factory') {
+    const factory = next.factories[source.index];
+    next.centre.push(...factory.filter((tile) => tile !== colour));
+    next.factories[source.index] = [];
+  } else {
+    next.centre = next.centre.filter((tile) => tile !== colour);
+  }
+  const pickedTiles = new Array(picked).fill(colour);
+
+  if (source.kind === 'centre') {
+    takeToken(next, active);
+  }
+
+  let toFloor = pickedTiles;
+  if (target.kind === 'pattern') {
+    const line = next.players[active].patternLines[target.line];
+    const room = line.size - line.tiles.length;
+    const placed = Math.min(room, pickedTiles.length);
+    for (let i = 0; i < placed; i += 1) {
+      line.tiles.push(colour);
+    }
+    toFloor = pickedTiles.slice(placed);
+  }
+  placeInFloor(next, active, toFloor);
+
+  next.active = 1 - active;
+  const factoriesEmpty = next.factories.every((factory) => factory.length === 0);
+  if (next.centre.length === 0 && factoriesEmpty) {
+    next.phase = 'roundEnd';
+  }
+  return next;
+}
+
 export function createGame(seed) {
   const rng = makeRng(seed);
   const bag = shuffle(newBag(), rng);
