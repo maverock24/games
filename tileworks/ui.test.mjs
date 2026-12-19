@@ -13,10 +13,18 @@ const LOCAL = ['local', 'Storage'].join('');
 const SESSION = ['session', 'Storage'].join('');
 const BISCUIT = ['coo', 'kie'].join('');
 
+/**
+ * @param {string} name
+ * @returns {string}
+ */
 function read(name) {
   return readFileSync(`${HERE}${name}`, 'utf8');
 }
 
+/**
+ * @param {string} dir
+ * @returns {string[]}
+ */
 function allFiles(dir) {
   const out = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -43,9 +51,13 @@ test('viewModel disables illegal pattern targets for the selected colour and kee
   assert.equal(vm.sources.length, 16);
   assert.equal(vm.targets.length, 6);
 
+  /** @type {any} */
   const line0 = vm.targets.find((t) => t.kind === 'pattern' && t.line === 0);
+  /** @type {any} */
   const line1 = vm.targets.find((t) => t.kind === 'pattern' && t.line === 1);
+  /** @type {any} */
   const line2 = vm.targets.find((t) => t.kind === 'pattern' && t.line === 2);
+  /** @type {any} */
   const floor = vm.targets.find((t) => t.kind === 'floor');
   assert.equal(line0.disabled, true);
   assert.equal(line1.disabled, true);
@@ -99,21 +111,29 @@ test('five colours have five distinct glyphs and aria labels name colour and pos
   const seen = new Set();
   for (const source of vm.sources) {
     const position =
-      source.kind === 'factory' ? `factory ${source.index + 1}` : 'centre';
+      source.kind === 'factory'
+        ? `factory ${/** @type {number} */ (source.index) + 1}`
+        : 'centre';
     assert.equal(
       source.ariaLabel,
       `${source.colour} ${GLYPHS[source.colour]} at ${position}, ${source.count} ${source.count === 1 ? 'tile' : 'tiles'}`,
     );
     seen.add(source.colour);
   }
-  assert.deepEqual(
-    [...seen].sort(),
-    ['black', 'blue', 'red', 'white', 'yellow'],
-  );
+  assert.deepEqual([...seen].sort(), [
+    'black',
+    'blue',
+    'red',
+    'white',
+    'yellow',
+  ]);
 
   const positions = [];
   for (const target of vm.targets) {
-    const position = target.kind === 'floor' ? 'floor' : `line ${target.line + 1}`;
+    const position =
+      target.kind === 'floor'
+        ? 'floor'
+        : `line ${/** @type {number} */ (target.line) + 1}`;
     assert.equal(target.ariaLabel, `red ${GLYPHS.red} at ${position}`);
     positions.push(position);
   }
@@ -127,9 +147,18 @@ test('five colours have five distinct glyphs and aria labels name colour and pos
   ]);
 });
 
+/**
+ * @returns {{ doc: any, root: any }}
+ */
 function makeFakeDocument() {
+  /** @type {any} */
   const doc = {};
+  /**
+   * @param {any} tag
+   * @returns {any}
+   */
   function makeElement(tag) {
+    /** @type {any} */
     const el = {
       tagName: tag.toUpperCase(),
       ownerDocument: doc,
@@ -142,6 +171,10 @@ function makeFakeDocument() {
       disabled: false,
       parentNode: null,
       _text: '',
+      /**
+       * @param {string} name
+       * @param {any} value
+       */
       setAttribute(name, value) {
         this.attributes.set(name, String(value));
         if (name.startsWith('data-')) {
@@ -151,14 +184,26 @@ function makeFakeDocument() {
           this.dataset[prop] = String(value);
         }
       },
+      /**
+       * @param {string} name
+       * @returns {any}
+       */
       getAttribute(name) {
         return this.attributes.has(name) ? this.attributes.get(name) : null;
       },
+      /**
+       * @param {any} child
+       * @returns {any}
+       */
       appendChild(child) {
         child.parentNode = this;
         this.children.push(child);
         return child;
       },
+      /**
+       * @param {string} type
+       * @param {any} fn
+       */
       addEventListener(type, fn) {
         if (!this.listeners.has(type)) {
           this.listeners.set(type, []);
@@ -168,6 +213,10 @@ function makeFakeDocument() {
       focus() {
         doc.activeElement = this;
       },
+      /**
+       * @param {any} node
+       * @returns {boolean}
+       */
       contains(node) {
         let current = node;
         while (current) {
@@ -178,11 +227,19 @@ function makeFakeDocument() {
         }
         return false;
       },
+      /**
+       * @param {string} selector
+       * @returns {any}
+       */
       querySelector(selector) {
         if (!selector.startsWith('#')) {
           return null;
         }
         const id = selector.slice(1);
+        /**
+         * @param {any} node
+         * @returns {any}
+         */
         const walk = (node) => {
           for (const child of node.children) {
             if (child.attributes.get('id') === id) {
@@ -225,6 +282,11 @@ function makeFakeDocument() {
   return { doc, root };
 }
 
+/**
+ * @param {any} root
+ * @param {string} attribute
+ * @returns {any}
+ */
 function findControl(root, attribute) {
   const stack = [root];
   while (stack.length > 0) {
@@ -237,6 +299,10 @@ function findControl(root, attribute) {
   return null;
 }
 
+/**
+ * @param {string} key
+ * @returns {any}
+ */
 function sourceSelection(key) {
   const parts = key.split(':');
   if (parts[0] === 'centre') {
@@ -258,7 +324,10 @@ test('render keeps keyboard focus on the equivalent control across a repaint', (
   assert.equal(firstSource.disabled, false);
 
   doc.activeElement = firstSource;
-  const selected = viewModel(state, sourceSelection(firstSource.dataset.source));
+  const selected = viewModel(
+    state,
+    sourceSelection(firstSource.dataset.source),
+  );
   render(root, selected, {});
   assert.notEqual(doc.activeElement, doc.body);
   assert.equal(doc.activeElement.dataset.source, firstSource.dataset.source);
@@ -278,7 +347,7 @@ test('render keeps keyboard focus on the equivalent control across a repaint', (
 });
 
 test('labelled tile spans carry a role and source buttons name their count', () => {
-  const { doc, root } = makeFakeDocument();
+  const { root } = makeFakeDocument();
   const state = createGame(1);
   state.players[0].wall[0][2] = 'white';
   state.players[0].floor.push({ kind: 'token' });
@@ -289,10 +358,7 @@ test('labelled tile spans carry a role and source buttons name their count', () 
   const stack = [root];
   while (stack.length > 0) {
     const node = stack.shift();
-    if (
-      node.tagName === 'SPAN' &&
-      node.getAttribute('aria-label') !== null
-    ) {
+    if (node.tagName === 'SPAN' && node.getAttribute('aria-label') !== null) {
       labelled.push(node);
     }
     stack.push(...(node.children || []));
@@ -301,7 +367,9 @@ test('labelled tile spans carry a role and source buttons name their count', () 
   for (const span of labelled) {
     assert.equal(span.getAttribute('role'), 'img');
   }
-  const wallTile = labelled.find((span) => span.parentNode.className === 'wall');
+  const wallTile = labelled.find(
+    (span) => span.parentNode.className === 'wall',
+  );
   assert.notEqual(wallTile, undefined);
   assert.equal(
     wallTile.getAttribute('aria-label'),
@@ -312,6 +380,7 @@ test('labelled tile spans carry a role and source buttons name their count', () 
   assert.equal(token.getAttribute('aria-label'), 'start token');
 
   const button = findControl(root, 'source');
+  /** @type {any} */
   const source = vm.sources.find((s) => s.key === button.dataset.source);
   assert.notEqual(source, undefined);
   assert.equal(button.getAttribute('aria-label'), source.ariaLabel);
@@ -324,10 +393,13 @@ test('white and black tiles have distinct glyphs and distinct hex fills in style
   assert.notEqual(GLYPHS.white, GLYPHS.black);
 
   const css = read('style.css');
+  /** @type {Record<string, string>} */
   const fills = {};
   for (const colour of COLOURS) {
+    /** @type {any} */
     const block = css.match(new RegExp(`\\.tile-${colour}\\s*\\{([^}]*)\\}`));
     assert.notEqual(block, null, `missing .tile-${colour} block`);
+    /** @type {any} */
     const hex = block[1].match(/#[0-9a-fA-F]{3,8}/);
     assert.notEqual(hex, null, `missing hex fill for ${colour}`);
     fills[colour] = hex[0].toLowerCase();
@@ -353,7 +425,10 @@ test('index.html uses only relative links, has New game, aria-live status and Ba
   }
   assert.equal(html.includes('href="./style.css"'), true);
   assert.equal(html.includes('src="./main.js"'), true);
-  assert.equal(html.includes('<a href="../index.html">Back to games</a>'), true);
+  assert.equal(
+    html.includes('<a href="../index.html">Back to games</a>'),
+    true,
+  );
   assert.equal(html.includes('data-action="new-game"'), true);
   assert.equal(html.includes('New game'), true);
   assert.equal((html.match(/aria-live=/g) || []).length, 1);
@@ -404,6 +479,7 @@ test('main.js delays the AI move by 400 ms and style.css drops transitions under
 
   const css = read('style.css');
   assert.equal(/transition\s*:/.test(css), true);
+  /** @type {any} */
   const media = css.match(
     /@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)\s*\{([\s\S]*?)\}/,
   );

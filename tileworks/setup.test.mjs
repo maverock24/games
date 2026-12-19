@@ -17,7 +17,12 @@ import {
   SETUP,
 } from './tiles.js';
 
+/**
+ * @param {any[]} tiles
+ * @returns {Record<string, number>}
+ */
 function tileCounts(tiles) {
+  /** @type {Record<string, number>} */
   const counts = {};
   for (const colour of COLOURS) {
     counts[colour] = 0;
@@ -100,18 +105,33 @@ test('wall Latin square is the pinned 5x5 grid with each colour once per row and
   assert.equal(WALL.length, 5);
   for (const row of WALL) {
     assert.equal(row.length, 5);
-    assert.deepEqual([...row].sort(), ['black', 'blue', 'red', 'white', 'yellow']);
+    assert.deepEqual([...row].sort(), [
+      'black',
+      'blue',
+      'red',
+      'white',
+      'yellow',
+    ]);
   }
   for (let c = 0; c < 5; c += 1) {
     const column = WALL.map((row) => row[c]);
-    assert.deepEqual([...column].sort(), ['black', 'blue', 'red', 'white', 'yellow']);
+    assert.deepEqual([...column].sort(), [
+      'black',
+      'blue',
+      'red',
+      'white',
+      'yellow',
+    ]);
   }
 });
 
 test('floor penalties are 1/1/2/2/2/3/3 capped at 14', () => {
   assert.deepEqual(FLOOR_PENALTIES, [1, 1, 2, 2, 2, 3, 3]);
   assert.equal(FLOOR_PENALTIES.length, 7);
-  assert.equal(FLOOR_PENALTIES.reduce((sum, n) => sum + n, 0), 14);
+  assert.equal(
+    FLOOR_PENALTIES.reduce((sum, n) => sum + n, 0),
+    14,
+  );
   assert.equal(FLOOR_CAP, 14);
 });
 
@@ -163,9 +183,17 @@ test('pure modules contain no document, window, Math.random or Date', () => {
   }
   for (const file of files) {
     const source = readFileSync(`${here}${file}`, 'utf8');
-    assert.equal(/\bdocument\b/.test(source), false, `${file} mentions document`);
+    assert.equal(
+      /\bdocument\b/.test(source),
+      false,
+      `${file} mentions document`,
+    );
     assert.equal(/\bwindow\b/.test(source), false, `${file} mentions window`);
-    assert.equal(/Math\.random/.test(source), false, `${file} uses Math.random`);
+    assert.equal(
+      /Math\.random/.test(source),
+      false,
+      `${file} uses Math.random`,
+    );
     assert.equal(/\bDate\b/.test(source), false, `${file} mentions Date`);
   }
 });

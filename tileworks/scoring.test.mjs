@@ -3,15 +3,25 @@ import assert from 'node:assert/strict';
 
 import { createGame, applyMove, scoreRound, evaluateMove } from './rules.js';
 
+/** @type {import('./rules.js').FloorSlot} */
 const TILE = { kind: 'tile', colour: 'red' };
+/** @type {import('./rules.js').FloorSlot} */
 const TOKEN = { kind: 'token' };
 
+/**
+ * @param {import('./rules.js').Player} player
+ * @param {any[]} cells
+ */
 function setWall(player, cells) {
   for (const [row, col, colour] of cells) {
     player.wall[row][col] = colour;
   }
 }
 
+/**
+ * @param {any} [overrides]
+ * @returns {import('./rules.js').State}
+ */
 function makeState(overrides = {}) {
   const state = createGame(1);
   if (overrides.factories) {
@@ -127,6 +137,7 @@ test('isolated wall tile scores 1', () => {
     },
   });
   const before = JSON.parse(JSON.stringify(state));
+  /** @type {any} */
   const next = scoreRound(state);
   assert.deepEqual(next.players[0].wall[0], ['blue', null, null, null, null]);
   assert.equal(next.players[0].score, 1);
@@ -151,6 +162,7 @@ test('horizontal link of 4 plus vertical link of 3 scores 7 (tile counted twice)
       },
     },
   });
+  /** @type {any} */
   const next = scoreRound(state);
   assert.equal(next.players[0].wall[2][2], 'blue');
   assert.equal(next.players[0].score, 7);
@@ -169,6 +181,7 @@ test('floor penalty is the sum of the pinned table, 4 tiles plus token costs 8',
       },
     },
   });
+  /** @type {any} */
   const next = scoreRound(state);
   assert.equal(next.players[0].score, 2);
   assert.equal(next.lastRound[0].floorPenalty, 8);
@@ -192,6 +205,7 @@ test('seven occupied spaces cost 14, an eighth tile costs nothing, score floor i
     tokenHolder: 0,
     players: { 0: { score: 1, floor: full } },
   });
+  /** @type {any} */
   const afterBroke = scoreRound(broke);
   assert.equal(afterBroke.players[0].score, 0);
   assert.equal(afterBroke.lastRound[0].floorPenalty, 14);
@@ -218,6 +232,7 @@ test('seven occupied spaces cost 14, an eighth tile costs nothing, score floor i
   });
   assert.equal(moved.players[0].floor.length, 7);
   assert.deepEqual(moved.lid, ['blue', 'blue', 'blue', 'blue']);
+  /** @type {any} */
   const afterOverflow = scoreRound(moved);
   assert.equal(afterOverflow.lastRound[0].floorPenalty, 14);
   assert.equal(afterOverflow.players[0].score, 16);
