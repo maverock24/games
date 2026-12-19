@@ -13,11 +13,17 @@ export default defineConfig([
     ],
   },
   {
-    files: ['**/*.{js,mjs}'],
+    files: ['**/*.{js,mjs,ts}'],
     ...js.configs.recommended,
   },
   {
     files: ['tileworks/**/*.js'],
+    languageOptions: {
+      globals: globals.browser,
+    },
+  },
+  {
+    files: ['e2e/**/*.ts'],
     languageOptions: {
       globals: globals.browser,
     },

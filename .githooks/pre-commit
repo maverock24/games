@@ -25,7 +25,8 @@ staged_source() {
 #    :(glob) so `**` matches direct children too, not only nested files.
 untracked=$(git ls-files --others --exclude-standard -- \
   ':(glob)tileworks/**/*.js' ':(glob)tileworks/**/*.mjs' ':(glob)e2e/**/*.ts' \
-  ':(glob)scripts/**/*.mjs' eslint.config.js tsconfig.json playwright.config.ts \
+  ':(glob)scripts/**/*.mjs' eslint.config.js tsconfig.json \
+  playwright.config.ts playwright.config.js \
   .prettierrc package.json 2>/dev/null || true)
 
 if [ -n "$untracked" ]; then
