@@ -1,4 +1,12 @@
-import { COLOURS, FLOOR_PENALTIES, SETUP, WALL } from './tiles.js';
+import {
+  BONUS_COL,
+  BONUS_COLOUR,
+  BONUS_ROW,
+  COLOURS,
+  FLOOR_PENALTIES,
+  SETUP,
+  WALL,
+} from './tiles.js';
 import { makeRng, shuffle } from './rng.js';
 
 export function newBag() {
@@ -300,8 +308,13 @@ export function scoreRound(state) {
     floorPenalty: floorPenalties[p],
   }));
   if (next.players.some(hasCompleteRow)) {
+    const bonuses = endBonuses(next);
+    for (let p = 0; p < next.players.length; p += 1) {
+      next.players[p].score += bonuses[p];
+    }
     next.gameOver = true;
     next.phase = 'over';
+    next.winner = winner(next);
     return next;
   }
   refill(next);
@@ -333,6 +346,60 @@ export function evaluateMove(state, move) {
   const wallPoints = tilePlayer(player, next.lid);
   const floorPenalty = floorPenaltyOf(player.floor);
   return { wallPoints, floorPenalty, wastedTiles: picked - placed };
+}
+
+export function endBonuses(state) {
+  return state.players.map((player) => {
+    let bonus = 0;
+    for (let row = 0; row < 5; row += 1) {
+      if (player.wall[row].every((cell) => cell !== null)) {
+        bonus += BONUS_ROW;
+      }
+    }
+    for (let col = 0; col < 5; col += 1) {
+      let complete = true;
+      for (let row = 0; row < 5; row += 1) {
+        if (player.wall[row][col] === null) {
+          complete = false;
+        }
+      }
+      if (complete) {
+        bonus += BONUS_COL;
+      }
+    }
+    for (const colour of COLOURS) {
+      let count = 0;
+      for (let row = 0; row < 5; row += 1) {
+        for (let col = 0; col < 5; col += 1) {
+          if (player.wall[row][col] === colour) {
+            count += 1;
+          }
+        }
+      }
+      if (count === 5) {
+        bonus += BONUS_COLOUR;
+      }
+    }
+    return bonus;
+  });
+}
+
+function completeRowCount(player) {
+  return player.wall.filter((row) => row.every((cell) => cell !== null))
+    .length;
+}
+
+export function winner(state) {
+  const [first, second] = state.players;
+  if (first.score !== second.score) {
+    return { kind: 'player', index: first.score > second.score ? 0 : 1 };
+  }
+  const firstRows = completeRowCount(first);
+  const secondRows = completeRowCount(second);
+  if (firstRows !== secondRows) {
+    return { kind: 'player', index: firstRows > secondRows ? 0 : 1 };
+  }
+  return { kind: 'draw' };
 }
 
 export function createGame(seed) {
