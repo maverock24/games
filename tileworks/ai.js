@@ -1,15 +1,28 @@
 import { applyMove, evaluateMove, legalTargets, sources } from './rules.js';
 
+/**
+ * @param {import('./rules.js').Evaluation} evaluation
+ * @returns {number}
+ */
 function scoreOf(evaluation) {
-  return evaluation.wallPoints - evaluation.floorPenalty - evaluation.wastedTiles;
+  return (
+    evaluation.wallPoints - evaluation.floorPenalty - evaluation.wastedTiles
+  );
 }
 
+/**
+ * @param {import('./rules.js').State} state
+ * @param {() => number} rng
+ * @returns {import('./rules.js').Move}
+ */
 export function chooseMove(state, rng) {
   let best = null;
+  /** @type {import('./rules.js').Move[]} */
   const tied = [];
   for (const source of sources(state)) {
     const colour = source.colour;
     for (const target of legalTargets(state, source, colour)) {
+      /** @type {import('./rules.js').Move} */
       const move = {
         source:
           source.kind === 'factory'
@@ -35,6 +48,11 @@ export function chooseMove(state, rng) {
   return tied[index];
 }
 
+/**
+ * @param {import('./rules.js').State} state
+ * @param {() => number} rng
+ * @returns {import('./rules.js').State}
+ */
 export function aiTurn(state, rng) {
   return applyMove(state, chooseMove(state, rng));
 }

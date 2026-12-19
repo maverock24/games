@@ -9,7 +9,71 @@ import {
 } from './tiles.js';
 import { makeRng, shuffle } from './rng.js';
 
+/** @typedef {import('./tiles.js').Colour} Colour */
+
+/** @typedef {{ kind: 'factory', index: number } | { kind: 'centre', index?: undefined }} Source */
+
+/**
+ * @typedef {{
+ *   kind: 'factory',
+ *   index: number,
+ *   colour: Colour,
+ *   count: number,
+ * } | { kind: 'centre', index?: undefined, colour: Colour, count: number }} SourceEntry
+ */
+
+/** @typedef {{ kind: 'pattern', line: number } | { kind: 'floor', line?: undefined }} Target */
+
+/** @typedef {{ source: Source, colour: Colour, target: Target }} Move */
+
+/** @typedef {{ size: number, tiles: Colour[] }} PatternLine */
+
+/** @typedef {{ kind: 'tile', colour: Colour } | { kind: 'token' }} FloorSlot */
+
+/**
+ * @typedef {object} Player
+ * @property {number} score
+ * @property {PatternLine[]} patternLines
+ * @property {(Colour | null)[][]} wall
+ * @property {(FloorSlot | null)[]} floor
+ */
+
+/**
+ * @typedef {object} RoundScore
+ * @property {number} wallPoints
+ * @property {number} floorPenalty
+ */
+
+/**
+ * @typedef {object} Evaluation
+ * @property {number} wallPoints
+ * @property {number} floorPenalty
+ * @property {number} wastedTiles
+ */
+
+/** @typedef {{ kind: 'player', index: number } | { kind: 'draw' }} Winner */
+
+/**
+ * @typedef {object} State
+ * @property {Colour[]} bag
+ * @property {Colour[]} lid
+ * @property {Colour[][]} factories
+ * @property {Colour[]} centre
+ * @property {boolean} tokenInCentre
+ * @property {Player[]} players
+ * @property {number} active
+ * @property {number} starter
+ * @property {number | null} tokenHolder
+ * @property {number} round
+ * @property {'draft' | 'roundEnd' | 'over'} phase
+ * @property {boolean} gameOver
+ * @property {Winner | null} winner
+ * @property {RoundScore[] | null} lastRound
+ */
+
+/** @returns {Colour[]} */
 export function newBag() {
+  /** @type {Colour[]} */
   const bag = [];
   for (const colour of COLOURS) {
     for (let i = 0; i < SETUP.perColour; i += 1) {
@@ -19,6 +83,7 @@ export function newBag() {
   return bag;
 }
 
+/** @returns {Player} */
 export function newPlayer() {
   const patternLines = [];
   for (let size = 1; size <= 5; size += 1) {
@@ -40,7 +105,12 @@ export function newPlayer() {
   };
 }
 
+/**
+ * @param {Colour[]} tiles
+ * @returns {{ colour: Colour, count: number }[]}
+ */
 function distinctCounts(tiles) {
+  /** @type {Colour[]} */
   const order = [];
   const counts = new Map();
   for (const tile of tiles) {
@@ -53,7 +123,12 @@ function distinctCounts(tiles) {
   return order.map((colour) => ({ colour, count: counts.get(colour) }));
 }
 
+/**
+ * @param {State} state
+ * @returns {SourceEntry[]}
+ */
 export function sources(state) {
+  /** @type {SourceEntry[]} */
   const out = [];
   for (let index = 0; index < state.factories.length; index += 1) {
     const factory = state.factories[index];
@@ -67,8 +142,15 @@ export function sources(state) {
   return out;
 }
 
+/**
+ * @param {State} state
+ * @param {Source} source
+ * @param {Colour} colour
+ * @returns {Target[]}
+ */
 export function legalTargets(state, source, colour) {
   const player = state.players[state.active];
+  /** @type {Target[]} */
   const out = [];
   for (let line = 0; line < player.patternLines.length; line += 1) {
     const pattern = player.patternLines[line];
@@ -83,10 +165,19 @@ export function legalTargets(state, source, colour) {
   return out;
 }
 
+/**
+ * @param {State} state
+ * @returns {State}
+ */
 function cloneState(state) {
   return JSON.parse(JSON.stringify(state));
 }
 
+/**
+ * @param {State} next
+ * @param {number} active
+ * @param {Colour[]} tiles
+ */
 function placeInFloor(next, active, tiles) {
   const player = next.players[active];
   for (const colour of tiles) {
@@ -99,6 +190,10 @@ function placeInFloor(next, active, tiles) {
   }
 }
 
+/**
+ * @param {State} next
+ * @param {number} active
+ */
 function takeToken(next, active) {
   if (!next.tokenInCentre) {
     return;
@@ -112,6 +207,11 @@ function takeToken(next, active) {
   next.tokenInCentre = false;
 }
 
+/**
+ * @param {State} state
+ * @param {Move} move
+ * @returns {State}
+ */
 export function applyMove(state, move) {
   const source = move && move.source;
   const colour = move && move.colour;
@@ -172,13 +272,21 @@ export function applyMove(state, move) {
   placeInFloor(next, active, toFloor);
 
   next.active = 1 - active;
-  const factoriesEmpty = next.factories.every((factory) => factory.length === 0);
+  const factoriesEmpty = next.factories.every(
+    (factory) => factory.length === 0,
+  );
   if (next.centre.length === 0 && factoriesEmpty) {
     next.phase = 'roundEnd';
   }
   return next;
 }
 
+/**
+ * @param {(Colour | null)[][]} wall
+ * @param {number} row
+ * @param {number} col
+ * @returns {number}
+ */
 function horizontalRun(wall, row, col) {
   let count = 1;
   for (let c = col - 1; c >= 0 && wall[row][c] !== null; c -= 1) {
@@ -190,6 +298,12 @@ function horizontalRun(wall, row, col) {
   return count;
 }
 
+/**
+ * @param {(Colour | null)[][]} wall
+ * @param {number} row
+ * @param {number} col
+ * @returns {number}
+ */
 function verticalRun(wall, row, col) {
   let count = 1;
   for (let r = row - 1; r >= 0 && wall[r][col] !== null; r -= 1) {
@@ -201,6 +315,12 @@ function verticalRun(wall, row, col) {
   return count;
 }
 
+/**
+ * @param {(Colour | null)[][]} wall
+ * @param {number} row
+ * @param {number} col
+ * @returns {number}
+ */
 function scorePlacement(wall, row, col) {
   const linkedH =
     (col > 0 && wall[row][col - 1] !== null) ||
@@ -221,6 +341,11 @@ function scorePlacement(wall, row, col) {
   return points;
 }
 
+/**
+ * @param {Player} player
+ * @param {Colour[]} lid
+ * @returns {number}
+ */
 function tilePlayer(player, lid) {
   let points = 0;
   for (let row = 0; row < 5; row += 1) {
@@ -240,6 +365,10 @@ function tilePlayer(player, lid) {
   return points;
 }
 
+/**
+ * @param {(FloorSlot | null)[]} floor
+ * @returns {number}
+ */
 function floorPenaltyOf(floor) {
   let penalty = 0;
   for (let i = 0; i < floor.length; i += 1) {
@@ -250,6 +379,10 @@ function floorPenaltyOf(floor) {
   return penalty;
 }
 
+/**
+ * @param {Player} player
+ * @param {Colour[]} lid
+ */
 function clearFloor(player, lid) {
   for (let i = 0; i < player.floor.length; i += 1) {
     const slot = player.floor[i];
@@ -260,10 +393,15 @@ function clearFloor(player, lid) {
   }
 }
 
+/**
+ * @param {Player} player
+ * @returns {boolean}
+ */
 function hasCompleteRow(player) {
   return player.wall.some((row) => row.every((cell) => cell !== null));
 }
 
+/** @param {any} next */
 function refill(next) {
   for (let f = 0; f < next.factories.length; f += 1) {
     next.factories[f] = [];
@@ -286,9 +424,15 @@ function refill(next) {
   next.phase = 'draft';
 }
 
+/**
+ * @param {State} state
+ * @returns {State}
+ */
 export function scoreRound(state) {
   const next = cloneState(state);
+  /** @type {number[]} */
   const wallPoints = [];
+  /** @type {number[]} */
   const floorPenalties = [];
   for (let p = 0; p < next.players.length; p += 1) {
     const player = next.players[p];
@@ -321,13 +465,26 @@ export function scoreRound(state) {
   return next;
 }
 
+/**
+ * @param {State} state
+ * @param {Source} source
+ * @param {Colour} colour
+ * @returns {number}
+ */
 function countPicked(state, source, colour) {
   if (source.kind === 'factory') {
-    return state.factories[source.index].filter((tile) => tile === colour).length;
+    return state.factories[source.index].filter((tile) => tile === colour)
+      .length;
   }
   return state.centre.filter((tile) => tile === colour).length;
 }
 
+/**
+ * @param {State} state
+ * @param {Move} move
+ * @param {number} picked
+ * @returns {number}
+ */
 function placedInPattern(state, move, picked) {
   if (move.target.kind !== 'pattern') {
     return 0;
@@ -337,6 +494,11 @@ function placedInPattern(state, move, picked) {
   return Math.min(room, picked);
 }
 
+/**
+ * @param {State} state
+ * @param {Move} move
+ * @returns {Evaluation}
+ */
 export function evaluateMove(state, move) {
   const mover = state.active;
   const next = applyMove(state, move);
@@ -348,6 +510,10 @@ export function evaluateMove(state, move) {
   return { wallPoints, floorPenalty, wastedTiles: picked - placed };
 }
 
+/**
+ * @param {State} state
+ * @returns {number[]}
+ */
 export function endBonuses(state) {
   return state.players.map((player) => {
     let bonus = 0;
@@ -384,11 +550,18 @@ export function endBonuses(state) {
   });
 }
 
+/**
+ * @param {Player} player
+ * @returns {number}
+ */
 function completeRowCount(player) {
-  return player.wall.filter((row) => row.every((cell) => cell !== null))
-    .length;
+  return player.wall.filter((row) => row.every((cell) => cell !== null)).length;
 }
 
+/**
+ * @param {State} state
+ * @returns {Winner}
+ */
 export function winner(state) {
   const [first, second] = state.players;
   if (first.score !== second.score) {
@@ -402,6 +575,10 @@ export function winner(state) {
   return { kind: 'draw' };
 }
 
+/**
+ * @param {number} seed
+ * @returns {State}
+ */
 export function createGame(seed) {
   const rng = makeRng(seed);
   const bag = shuffle(newBag(), rng);

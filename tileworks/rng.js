@@ -1,3 +1,7 @@
+/**
+ * @param {number} seed
+ * @returns {() => number}
+ */
 export function makeRng(seed) {
   let a = seed >>> 0;
   return function next() {
@@ -9,6 +13,12 @@ export function makeRng(seed) {
   };
 }
 
+/**
+ * @template T
+ * @param {T[]} list
+ * @param {() => number} rng
+ * @returns {T[]}
+ */
 export function shuffle(list, rng) {
   const out = list.slice();
   for (let i = out.length - 1; i > 0; i--) {

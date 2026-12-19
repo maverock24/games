@@ -1,5 +1,9 @@
+/** @typedef {'blue' | 'yellow' | 'red' | 'black' | 'white'} Colour */
+
+/** @type {Colour[]} */
 export const COLOURS = ['blue', 'yellow', 'red', 'black', 'white'];
 
+/** @type {Record<Colour, string>} */
 export const GLYPHS = {
   blue: '●',
   yellow: '▲',
@@ -8,6 +12,7 @@ export const GLYPHS = {
   white: '○',
 };
 
+/** @type {Colour[][]} */
 export const WALL = [
   ['blue', 'yellow', 'red', 'black', 'white'],
   ['white', 'blue', 'yellow', 'red', 'black'],
@@ -16,6 +21,7 @@ export const WALL = [
   ['yellow', 'red', 'black', 'white', 'blue'],
 ];
 
+/** @type {number[]} */
 export const FLOOR_PENALTIES = [1, 1, 2, 2, 2, 3, 3];
 
 export const FLOOR_CAP = 14;
