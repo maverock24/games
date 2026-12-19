@@ -1,0 +1,58 @@
+#!/bin/sh
+# Pre-commit, installed by `git config core.hooksPath .githooks` (see AGENTS.md).
+#
+# Two guards, both from failures that shipped:
+#
+#   1. A commit that leaves a new source file untracked. A slice once committed its module and left
+#      its test file untracked on disk; the gate stayed green because the file was there, and a
+#      fresh clone would have had the module with no test.
+#   2. A commit that does not pass the gate. `npm run check` is the repo's own command; running it
+#      here is the difference between a rule and a habit.
+#
+# Bypass for a genuine exception: `SKIP_GATE=1 git commit …` or `git commit --no-verify`.
+# The check runs during a merge too, because a merge is exactly when an omission hides.
+
+set -eu
+
+red() { printf '\033[31m%s\033[0m\n' "$1" >&2; }
+
+staged_source() {
+  git diff --cached --name-only --diff-filter=ACMR | grep -E \
+    '^(tileworks/.*\.(js|mjs|html|css)|e2e/.*\.ts|scripts/.*\.mjs|(package|package-lock)\.json|eslint\.config\.js|tsconfig\.json|playwright\.config\.(ts|js)|\.prettierrc)$' || true
+}
+
+# 1. New source files that exist on disk, are ignored by neither side, and are not staged.
+#    :(glob) so `**` matches direct children too, not only nested files.
+untracked=$(git ls-files --others --exclude-standard -- \
+  ':(glob)tileworks/**/*.js' ':(glob)tileworks/**/*.mjs' ':(glob)e2e/**/*.ts' \
+  ':(glob)scripts/**/*.mjs' eslint.config.js tsconfig.json playwright.config.ts \
+  .prettierrc package.json 2>/dev/null || true)
+
+if [ -n "$untracked" ]; then
+  red "Refusing the commit: new source files are not staged."
+  echo "$untracked" | sed 's/^/  /' >&2
+  red "Stage them, or delete them. A commit that omits its own test looks green here and broken on a clone."
+  exit 1
+fi
+
+# 2. The gate, on what is staged. Skipped when a commit stages no source at all, so a docs-only
+#    commit does not pay for a full typecheck. html and css count as source because the tests read
+#    them.
+if [ -z "$(staged_source)" ]; then
+  exit 0
+fi
+
+if [ "${SKIP_GATE:-0}" = "1" ]; then
+  printf 'pre-commit: gate skipped by SKIP_GATE=1\n' >&2
+  exit 0
+fi
+
+printf 'pre-commit: running npm run check\n' >&2
+if ! npm run check > /tmp/games-pre-commit.log 2>&1; then
+  red "Refusing the commit: npm run check failed."
+  tail -30 /tmp/games-pre-commit.log >&2
+  red "The full log is /tmp/games-pre-commit.log; bypass with --no-verify only if you mean it."
+  exit 1
+fi
+
+exit 0
