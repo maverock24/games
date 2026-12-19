@@ -32,6 +32,49 @@ export function newPlayer() {
   };
 }
 
+function distinctCounts(tiles) {
+  const order = [];
+  const counts = new Map();
+  for (const tile of tiles) {
+    if (!counts.has(tile)) {
+      order.push(tile);
+      counts.set(tile, 0);
+    }
+    counts.set(tile, counts.get(tile) + 1);
+  }
+  return order.map((colour) => ({ colour, count: counts.get(colour) }));
+}
+
+export function sources(state) {
+  const out = [];
+  for (let index = 0; index < state.factories.length; index += 1) {
+    const factory = state.factories[index];
+    for (const { colour, count } of distinctCounts(factory)) {
+      out.push({ kind: 'factory', index, colour, count });
+    }
+  }
+  for (const { colour, count } of distinctCounts(state.centre)) {
+    out.push({ kind: 'centre', colour, count });
+  }
+  return out;
+}
+
+export function legalTargets(state, source, colour) {
+  const player = state.players[state.active];
+  const out = [];
+  for (let line = 0; line < player.patternLines.length; line += 1) {
+    const pattern = player.patternLines[line];
+    const tiles = pattern.tiles;
+    const sameColour = tiles.every((tile) => tile === colour);
+    const wallHasColour = player.wall[line].includes(colour);
+    if (sameColour && tiles.length < pattern.size && !wallHasColour) {
+      out.push({ kind: 'pattern', line });
+    }
+  }
+  out.push({ kind: 'floor' });
+  return out;
+}
+
 export function createGame(seed) {
   const rng = makeRng(seed);
   const bag = shuffle(newBag(), rng);
