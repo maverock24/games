@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test \"tileworks/**/*.test.mjs\"",
     "test:ci": "node --test \"tileworks/**/*.test.mjs\"",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
