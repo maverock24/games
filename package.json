@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "test": "node --test \"tileworks/**/*.test.mjs\"",
-    "test:ci": "node --test \"tileworks/**/*.test.mjs\""
+    "test:ci": "node --test \"tileworks/**/*.test.mjs\"",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "eslint": "^10.17.0",
