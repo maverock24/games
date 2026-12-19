@@ -1,0 +1,19 @@
+{
+  "name": "games",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tileworks/**/*.test.mjs\"",
+    "test:ci": "node --test \"tileworks/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "@eslint/js": "^10.0.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "eslint-config-prettier": "^10.2.0",
+    "typescript": "^7.1.2",
+    "@types/node": "^22.20.8",
+    "@playwright/test": "^1.66.1"
+  }
+}
